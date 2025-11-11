@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de Audio Multilenguaje</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        /* (NUEVO) Animación de pulso para el botón */
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 4px 15px rgba(0, 123, 255, 0.2); }
+            50% { transform: scale(1.03); box-shadow: 0 6px 20px rgba(0, 123, 255, 0.4); }
+            100% { transform: scale(1); box-shadow: 0 4px 15px rgba(0, 123, 255, 0.2); }
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            /* (NUEVO) Fondo degradado llamativo */
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        #app-container {
+            background-color: #ffffff;
+            padding: 30px 40px;
+            border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+            width: 100%;
+            max-width: 550px;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 25px;
+            font-weight: 600;
+        }
+        textarea {
+            width: 100%;
+            min-height: 130px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 16px;
+            box-sizing: border-box;
+            resize: vertical;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        textarea:focus {
+            border-color: #007bff;
+            box-shadow: 0 0 8px rgba(0,123,255,0.2);
+            outline: none;
+        }
+        
+        /* (NUEVO) Contenedor de controles */
+        .controles-grupo {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 20px;
+            gap: 15px;
+        }
+        select {
+            flex-grow: 1;
+            padding: 12px;
+            font-size: 16px;
+            border-radius: 8px;
+            background-color: #f4f4f9;
+            border: 1px solid #ddd;
+            font-family: 'Poppins', sans-serif;
+            cursor: pointer;
+        }
+        
+        /* (NUEVO) Estilo de botones y animación de hover */
+        .boton {
+            padding: 12px 25px;
+            font-size: 16px;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .boton:hover {
+            transform: scale(1.05);
+        }
+        .boton:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+            transform: scale(1);
+        }
+        
+        /* Botón de Generar (Principal) */
+        #generar-btn {
+            background-color: #007bff;
+            color: white;
+            /* Aplicamos la animación de pulso */
+            animation: pulse 2s infinite;
+        }
+        #generar-btn:hover {
+            box-shadow: 0 6px 20px rgba(0, 123, 255, 0.4);
+        }
+
+        /* (NUEVO) Botón de Descargar (Secundario) */
+        #descargar-btn {
+            background-color: #28a745;
+            color: white;
+            display: none; /* Oculto por defecto */
+        }
+        #descargar-btn:hover {
+            box-shadow: 0 6px 20px rgba(40, 167, 69, 0.4);
+        }
+
+        #status {
+            text-align: center;
+            margin-top: 15px;
+            color: #555;
+            font-style: italic;
+            display: none;
+        }
+        
+        /* (NUEVO) Contenedor para el reproductor y botón de descarga */
+        #resultado-container {
+            margin-top: 25px;
+            display: none; /* Oculto hasta que se genere audio */
+            text-align: center;
+        }
+        audio {
+            width: 100%;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app-container">
+        <h1>Generador de Audio 🗣️</h1>
+        
+        <textarea id="texto-input" placeholder="Escribe aquí tu texto..."></textarea>
+
+        <div class="controles-grupo">
+            <select id="idioma-select">
+                <option value="quz">Quechua</option>
+                <option value="spa">Español</option>
+                <option value="eng">Inglés</option>
+            </select>
+            
+            <button id="generar-btn" class="boton">Generar Audio</button>
+        </div>
+
+        <div id="status">Generando audio, por favor espera...</div>
+
+        <div id="resultado-container">
+            <audio id="audio-player" controls></audio>
+            <button id="descargar-btn" class="boton">Descargar Audio</button>
+        </div>
+    </div>
+
+    <script>
+        const botonGenerar = document.getElementById('generar-btn');
+        const botonDescargar = document.getElementById('descargar-btn'); // (NUEVO)
+        const textoInput = document.getElementById('texto-input');
+        const idiomaSelect = document.getElementById('idioma-select'); // (NUEVO)
+        const statusMsg = document.getElementById('status');
+        const audioPlayer = document.getElementById('audio-player'); // (NUEVO)
+        const resultadoContainer = document.getElementById('resultado-container'); // (NUEVO)
+
+        // (NUEVO) Variable global para guardar la URL del audio generado
+        let currentAudioUrl = null;
+
+        botonGenerar.addEventListener('click', async () => {
+            const texto = textoInput.value;
+            const idioma = idiomaSelect.value; // (NUEVO)
+
+            if (!texto.trim()) {
+                alert("Por favor, ingresa un texto.");
+                return;
+            }
+
+            // --- Estado de Carga ---
+            statusMsg.style.display = 'block';
+            botonGenerar.disabled = true;
+            botonGenerar.textContent = 'Generando...';
+            botonGenerar.style.animation = 'none'; // Detener pulso
+            resultadoContainer.style.display = 'none'; // Ocultar resultados anteriores
+            
+            // Limpiar URL anterior para liberar memoria
+            if (currentAudioUrl) {
+                URL.revokeObjectURL(currentAudioUrl);
+                currentAudioUrl = null;
+            }
+
+            try {
+                const response = await fetch('/generar-audio', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    // (MODIFICADO) Enviamos el idioma, no la voz
+                    body: JSON.stringify({ texto: texto, idioma: idioma })
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || 'Ocurrió un error en el servidor');
+                }
+
+                // El backend devuelve el archivo de audio (blob)
+                const audioBlob = await response.blob();
+                
+                // (NUEVO) Crear una URL para el archivo en el navegador
+                currentAudioUrl = URL.createObjectURL(audioBlob);
+
+                // --- 1. Mostrar el reproductor de audio ---
+                audioPlayer.src = currentAudioUrl;
+                audioPlayer.play(); // Reproducir automáticamente
+
+                // --- 2. Mostrar el contenedor de resultados y el botón de descarga ---
+                resultadoContainer.style.display = 'block';
+                botonDescargar.style.display = 'inline-block';
+
+            } catch (error) {
+                console.error('Error:', error);
+                statusMsg.textContent = `Error: ${error.message}`;
+            } finally {
+                // Restaurar la interfaz
+                statusMsg.style.display = 'none';
+                botonGenerar.disabled = false;
+                botonGenerar.textContent = 'Generar Audio';
+                botonGenerar.style.animation = 'pulse 2s infinite'; // Reactivar pulso
+            }
+        });
+
+        // (NUEVO) Evento para el botón de descargar
+        botonDescargar.addEventListener('click', () => {
+            if (currentAudioUrl) {
+                const downloadLink = document.createElement('a');
+                downloadLink.href = currentAudioUrl;
+                downloadLink.download = `audio_${idiomaSelect.value}.wav`;
+                document.body.appendChild(downloadLink);
+                downloadLink.click();
+                document.body.removeChild(downloadLink);
+            } else {
+                alert("Primero debes generar un audio.");
+            }
+        });
+    </script>
+</body>
+</html>
